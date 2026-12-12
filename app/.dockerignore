@@ -1,0 +1,16 @@
+# Rien de tout cela ne doit entrer dans l'image (DOC-4)
+node_modules
+npm-debug.log*
+.git
+.gitignore
+.env
+.env.*
+*.env
+secret*.yaml
+Dockerfile
+.dockerignore
+README.md
+*.md
+.vscode
+.idea
+coverage
