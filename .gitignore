@@ -1,0 +1,13 @@
+# Secrets : ne jamais versionner
+.env
+*.env
+!.env.example
+k8s/secret.yaml
+*.secret.yaml
+
+# Dépendances / divers
+node_modules/
+npm-debug.log*
+.DS_Store
+.vscode/
+.idea/
