@@ -1,0 +1,15 @@
+{
+  "name": "taskboard-web",
+  "version": "1.0.0",
+  "description": "TaskBoard - application de gestion de tâches (projet Docker & Kubernetes)",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "node --watch src/server.js"
+  },
+  "engines": { "node": ">=20" },
+  "dependencies": {
+    "express": "^4.21.2",
+    "pg": "^8.13.1"
+  }
+}
