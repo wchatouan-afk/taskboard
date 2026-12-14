@@ -1,0 +1,31 @@
+digraph G {
+  rankdir=TB; fontname="Helvetica"; nodesep=0.5; ranksep=0.55;
+  node [fontname="Helvetica", fontsize=11, shape=box, style="rounded,filled", fillcolor="#ffffff", color="#94a3b8"];
+  edge [fontname="Helvetica", fontsize=10, color="#475569"];
+  browser [label="Navigateur (poste hôte)", fillcolor="#e0e7ff", color="#6366f1"];
+  subgraph cluster_ns {
+    label="namespace : taskboard"; style="rounded,dashed"; color="#2563eb"; fontcolor="#2563eb"; fontsize=12;
+    ing [label="Ingress \"web\"  (bonus)\nhttp://taskboard.local", style="rounded,dashed,filled"];
+    svcweb [label="Service \"web\"\nNodePort 30080", fillcolor="#dbeafe", color="#3b82f6"];
+    subgraph cluster_web { label="Deployment \"web\"  (2 réplicas, HPA 2→5)"; style=rounded; color="#3b82f6"; fontcolor="#1e40af";
+      web1 [label="Pod web-xxxx-1\nNode.js :3000"]; web2 [label="Pod web-xxxx-2\nNode.js :3000"]; }
+    cm [label="ConfigMap\n\"web-config\"", shape=note, fillcolor="#fef9c3", color="#ca8a04"];
+    sec [label="Secret\n\"db-credentials\"", shape=note, fillcolor="#fee2e2", color="#dc2626"];
+    svcdb [label="Service \"db\"\nClusterIP :5432\n(DNS interne)", fillcolor="#dcfce7", color="#16a34a"];
+    np [label="NetworkPolicy (bonus)\nseul tier=web → 5432", shape=note, style="dashed,filled", fillcolor="#f1f5f9"];
+    subgraph cluster_db { label="StatefulSet \"db\"  (1 réplica)"; style=rounded; color="#16a34a"; fontcolor="#166534";
+      db0 [label="Pod db-0\npostgres:16-alpine"]; }
+    init [label="ConfigMap\n\"db-init\" (SQL)", shape=note, fillcolor="#fef9c3", color="#ca8a04"];
+    pvc [label="PVC \"db-data-db-0\"\n1 Gi", shape=cylinder, fillcolor="#f1f5f9", color="#475569"];
+  }
+  browser -> svcweb [label=" http://<IP nœud>:30080"];
+  browser -> ing [style=dashed];
+  ing -> svcweb [style=dashed];
+  svcweb -> web1; svcweb -> web2;
+  cm -> web1 [style=dotted, arrowhead=none]; sec -> web2 [style=dotted, arrowhead=none];
+  web1 -> svcdb [label=" db:5432"]; web2 -> svcdb;
+  svcdb -> db0;
+  np -> svcdb [style=dotted, arrowhead=none];
+  init -> db0 [style=dotted, label=" /docker-entrypoint-initdb.d", fontsize=9];
+  db0 -> pvc [label=" /var/lib/postgresql/data", fontsize=9];
+}
