@@ -1,0 +1,100 @@
+# Application web TaskBoard (K8S-2 à K8S-5, SEC-2).
+# Deployment : composant sans état, réplicas interchangeables, recréés
+# automatiquement si un Pod meurt (test T5), mise à jour progressive (T9).
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: web
+  namespace: taskboard
+  labels:
+    app: taskboard
+    tier: web
+spec:
+  replicas: 2                       # K8S-2 : au moins 2 réplicas
+  revisionHistoryLimit: 5           # historique pour "kubectl rollout undo"
+  selector:
+    matchLabels:
+      app: taskboard
+      tier: web
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0             # on ne retire jamais un Pod avant que le nouveau soit prêt
+      maxSurge: 1                   # un Pod supplémentaire à la fois
+  template:
+    metadata:
+      labels:
+        app: taskboard
+        tier: web
+    spec:
+      terminationGracePeriodSeconds: 20
+      # Sécurité au niveau du Pod
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: web
+          # Image construite localement puis chargée dans minikube (DOC-5).
+          # Pour la mise à jour T9 : passer à taskboard-web:1.1.0
+          image: taskboard-web:1.0.0
+          imagePullPolicy: IfNotPresent   # ne pas chercher l'image sur Internet
+          ports:
+            - name: http
+              containerPort: 3000
+          # K8S-3 : toute la config non sensible depuis la ConfigMap...
+          envFrom:
+            - configMapRef:
+                name: web-config
+          # ...et le mot de passe depuis le Secret
+          env:
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: db-credentials
+                  key: DB_PASSWORD
+          # K8S-4 : liveness = le processus vit (ne touche pas la base).
+          # Si elle échoue, Kubernetes REDÉMARRE le conteneur.
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            initialDelaySeconds: 10
+            periodSeconds: 10
+            timeoutSeconds: 2
+            failureThreshold: 3
+          # K8S-4 : readiness = la base répond.
+          # Si elle échoue, le Pod est seulement RETIRÉ du Service (0/1),
+          # sans redémarrage : c'est le comportement attendu au test T6.
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: http
+            initialDelaySeconds: 3
+            periodSeconds: 5
+            timeoutSeconds: 3
+            failureThreshold: 2
+          # Avant l'arrêt : on attend 5 s que le Pod soit retiré du Service,
+          # pour qu'aucune nouvelle requête n'arrive sur un processus qui s'arrête
+          # (rolling update T9 et suppression T5 sans erreur côté client).
+          lifecycle:
+            preStop:
+              exec:
+                command: ["sleep", "5"]
+          # K8S-5 : ressources
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              cpu: 250m
+              memory: 128Mi
+          # SEC-2 : durcissement du conteneur
+          securityContext:
+            runAsNonRoot: true
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
