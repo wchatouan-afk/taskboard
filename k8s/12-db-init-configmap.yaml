@@ -1,0 +1,27 @@
+# Script SQL d'initialisation (DB-5).
+# Monté dans /docker-entrypoint-initdb.d : l'image postgres l'exécute
+# automatiquement au PREMIER démarrage, c'est-à-dire seulement si le volume
+# de données est vide. Les redémarrages suivants ne le rejouent pas,
+# donc les données ne sont jamais écrasées.
+# (Même contenu que db/init.sql, utilisé par docker compose.)
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: db-init
+  namespace: taskboard
+  labels:
+    app: taskboard
+    tier: db
+data:
+  01-init.sql: |
+    CREATE TABLE IF NOT EXISTS tasks (
+        id            SERIAL       PRIMARY KEY,
+        titre         VARCHAR(200) NOT NULL,
+        terminee      BOOLEAN      NOT NULL DEFAULT FALSE,
+        date_creation TIMESTAMPTZ  NOT NULL DEFAULT NOW()
+    );
+
+    INSERT INTO tasks (titre, terminee) VALUES
+        ('Écrire le Dockerfile multi-étapes', TRUE),
+        ('Déployer PostgreSQL avec un StatefulSet', FALSE),
+        ('Tester la suppression d''un Pod', FALSE);

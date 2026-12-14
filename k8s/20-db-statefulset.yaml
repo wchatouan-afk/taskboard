@@ -1,0 +1,106 @@
+# Base de données PostgreSQL (DB-1, DB-2, DB-3, DB-4, DB-7).
+#
+# Pourquoi un StatefulSet et pas un Deployment ?
+#  - identité stable : le Pod s'appelle toujours "db-0" ;
+#  - le volumeClaimTemplate crée un PVC dédié "db-data-db-0" qui reste attaché
+#    à db-0 : si le Pod est supprimé, le nouveau db-0 retrouve le MÊME volume ;
+#  - le PVC n'est pas supprimé avec le StatefulSet (protection des données).
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: db
+  namespace: taskboard
+  labels:
+    app: taskboard
+    tier: db
+spec:
+  serviceName: db          # Service qui "gouverne" le StatefulSet (21-db-service.yaml)
+  replicas: 1              # PostgreSQL n'est pas répliqué ici : 1 seul écrivain
+  selector:
+    matchLabels:
+      app: taskboard
+      tier: db
+  template:
+    metadata:
+      labels:
+        app: taskboard
+        tier: db
+    spec:
+      # Laisse le temps à PostgreSQL de s'arrêter proprement (checkpoint)
+      terminationGracePeriodSeconds: 30
+      securityContext:
+        fsGroup: 70        # groupe "postgres" de l'image alpine : droits sur le volume
+      containers:
+        - name: postgres
+          image: postgres:16-alpine     # version précise, pas "latest" (DB-1)
+          ports:
+            - name: postgres
+              containerPort: 5432
+          env:
+            # Nom de la base et utilisateur : ConfigMap (DB-3)
+            - name: POSTGRES_DB
+              valueFrom:
+                configMapKeyRef:
+                  name: web-config
+                  key: DB_NAME
+            - name: POSTGRES_USER
+              valueFrom:
+                configMapKeyRef:
+                  name: web-config
+                  key: DB_USER
+            # Mot de passe : Secret (DB-3)
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: db-credentials
+                  key: DB_PASSWORD
+            # Sous-dossier : la racine d'un volume peut contenir "lost+found",
+            # ce que initdb refuse.
+            - name: PGDATA
+              value: /var/lib/postgresql/data/pgdata
+          volumeMounts:
+            - name: db-data                         # PVC (DB-4)
+              mountPath: /var/lib/postgresql/data
+            - name: init-scripts                    # script SQL (DB-5)
+              mountPath: /docker-entrypoint-initdb.d
+              readOnly: true
+          # Bonus DB-7 : la base n'est "prête" que si elle accepte les connexions
+          readinessProbe:
+            exec:
+              command: ["sh", "-c", "pg_isready -U \"$POSTGRES_USER\" -d \"$POSTGRES_DB\" -h 127.0.0.1"]
+            initialDelaySeconds: 5
+            periodSeconds: 5
+            timeoutSeconds: 3
+            failureThreshold: 6
+          livenessProbe:
+            exec:
+              command: ["sh", "-c", "pg_isready -U \"$POSTGRES_USER\" -d \"$POSTGRES_DB\" -h 127.0.0.1"]
+            initialDelaySeconds: 30
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 6
+          resources:                                # K8S-5
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              cpu: 500m
+              memory: 512Mi
+      volumes:
+        - name: init-scripts
+          configMap:
+            name: db-init
+  # Un PVC par réplica, créé automatiquement : "db-data-db-0" (DB-4)
+  volumeClaimTemplates:
+    - metadata:
+        name: db-data
+        labels:
+          app: taskboard
+          tier: db
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        # Pas de storageClassName : on utilise la classe par défaut du cluster
+        # ("standard" sur minikube). À adapter en cloud (gp3, premium-rwo...).
+        resources:
+          requests:
+            storage: 1Gi
