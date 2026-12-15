@@ -1,0 +1,26 @@
+# Bonus K8S-9 : mise à l'échelle automatique de l'application web.
+# Entre 2 et 5 réplicas, cible 70 % du CPU demandé (requests.cpu = 50m).
+# Prérequis : minikube addons enable metrics-server
+# Sans metrics-server, le HPA affiche <unknown> et garde 2 réplicas.
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: web
+  namespace: taskboard
+  labels:
+    app: taskboard
+    tier: web
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: web
+  minReplicas: 2
+  maxReplicas: 5
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: 70
