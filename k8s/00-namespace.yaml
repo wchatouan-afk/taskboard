@@ -1,0 +1,8 @@
+# Namespace dédié : tous les objets du projet vivent ici (K8S-1).
+# "kubectl delete namespace taskboard" supprime tout d'un coup (nettoyage).
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: taskboard
+  labels:
+    app: taskboard

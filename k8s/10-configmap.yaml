@@ -1,0 +1,17 @@
+# Configuration NON sensible, partagée par le web et la base (DB-3, K8S-3).
+# Le mot de passe n'est PAS ici : il est dans le Secret "db-credentials".
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: web-config
+  namespace: taskboard
+  labels:
+    app: taskboard
+data:
+  # DB_HOST = nom du Service de la base -> résolu par le DNS interne
+  # (forme longue : db.taskboard.svc.cluster.local)
+  DB_HOST: "db"
+  DB_PORT: "5432"
+  DB_NAME: "taskboard"
+  DB_USER: "taskboard"
+  APP_PORT: "3000"
