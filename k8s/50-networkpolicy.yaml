@@ -1,0 +1,29 @@
+# Bonus SEC-3 : seuls les Pods "tier: web" peuvent joindre la base sur 5432.
+# Tout autre Pod (même dans le namespace) est bloqué.
+# Nécessite un CNI qui applique les NetworkPolicies :
+#   minikube start --cni=calico
+# Sans ce CNI, l'objet est accepté mais n'a aucun effet.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: db-allow-web-only
+  namespace: taskboard
+  labels:
+    app: taskboard
+    tier: db
+spec:
+  podSelector:
+    matchLabels:
+      app: taskboard
+      tier: db
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app: taskboard
+              tier: web
+      ports:
+        - protocol: TCP
+          port: 5432
